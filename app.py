@@ -8,15 +8,11 @@ import os
 # ===== 1. ตั้งค่าหน้าเว็บ =====
 st.set_page_config(page_title="ระบบวิเคราะห์โรคจากอาการ", page_icon="🏥", layout="centered")
 
-
 # ===== 2. โหลดโมเดลและข้อมูล =====
 @st.cache_resource
 def load_assets():
-    # กำหนดเส้นทางไฟล์
-    model_path = "model_artifacts/diabetes_pipeline.pkl"
-    if not os.path.exists(model_path):
-        model_path = "model_artifacts/healthcare_model.pkl"
-
+    # 🚨 จุดที่แก้: บังคับให้อ่านเฉพาะโมเดลตัวใหม่ (healthcare_model.pkl) เท่านั้น!
+    model_path = "model_artifacts/healthcare_model.pkl"
     metadata_path = "model_artifacts/model_metadata.json"
 
     # เช็คว่ามีไฟล์อยู่จริงหรือไม่
@@ -31,11 +27,10 @@ def load_assets():
 
     return model, metadata
 
-
 with st.spinner("กำลังเตรียมระบบวิเคราะห์..."):
     model, metadata = load_assets()
 
-    # ดึงรายชื่ออาการออกมาจาก feature_names (ตัด 3 คอลัมน์แรกคือ Age, Gender, Symptom_Count ออก)
+    # ดึงรายชื่ออาการออกมาจาก feature_names (ตัด 3 คอลัมน์แรกคือ Age, Gender_Encoded, Symptom_Count ออก)
     feature_names = metadata.get("feature_names", [])
     if len(feature_names) > 3:
         symptoms_list = feature_names[3:]
@@ -45,10 +40,9 @@ with st.spinner("กำลังเตรียมระบบวิเครา
 # ===== 3. แถบด้านข้าง (Sidebar) =====
 with st.sidebar:
     st.header("📊 ข้อมูลโมเดล AI")
-    st.write(f"**โมเดลที่ใช้:** {metadata.get('model_type', 'Random Forest')}")
+    st.write(f"**โมเดลที่ใช้:** {metadata.get('best_model', 'Logistic Regression')}")
     st.write(f"**ความแม่นยำ:** {metadata.get('accuracy', 0) * 100:.2f}%")
 
-    # แสดงจำนวนข้อมูลที่ใช้เทรน (ถ้ามี)
     if 'training_samples' in metadata:
         st.write(f"**จำนวนข้อมูลเทรน:** {metadata['training_samples']:,} ราย")
 
@@ -67,7 +61,6 @@ with col1:
 with col2:
     gender = st.selectbox("เพศ", ["Male", "Female", "Other"])
 
-# อาการแสดงเป็น Dropdown แบบเลือกได้หลายอัน
 user_symptoms = st.multiselect(
     "เลือกอาการที่คุณพบ (สามารถเลือกได้หลายอาการ)",
     options=symptoms_list,
@@ -92,10 +85,8 @@ if st.button("🔍 เริ่มการวิเคราะห์", type="p
                 if 'Age' in input_df.columns:
                     input_df.at[0, 'Age'] = age
 
-                # เช็คว่าตอนเทรนใช้ชื่อ Gender หรือ Gender_Encoded
-                if 'Gender' in input_df.columns:
-                    input_df.at[0, 'Gender'] = gender_map[gender]
-                elif 'Gender_Encoded' in input_df.columns:
+                # ใส่ค่าเพศ (ตามชื่อคอลัมน์ใหม่)
+                if 'Gender_Encoded' in input_df.columns:
                     input_df.at[0, 'Gender_Encoded'] = gender_map[gender]
 
                 if 'Symptom_Count' in input_df.columns:
@@ -121,8 +112,7 @@ if st.button("🔍 เริ่มการวิเคราะห์", type="p
                 st.write(f"**ความเชื่อมั่นของโมเดล:** {max_prob * 100:.2f}%")
                 st.progress(float(max_prob))
 
-                st.info(
-                    "💡 **ข้อควรระวัง:** ผลลัพธ์นี้เกิดจากการวิเคราะห์ทางสถิติของ AI ไม่ใช่การวินิจฉัยทางการแพทย์ โปรดพบแพทย์หากอาการรุนแรง")
+                st.info("💡 **ข้อควรระวัง:** ผลลัพธ์นี้เกิดจากการวิเคราะห์ทางสถิติของ AI ไม่ใช่การวินิจฉัยทางการแพทย์ โปรดพบแพทย์หากอาการรุนแรง")
 
             except Exception as e:
-                st.error(f"เกิดข้อผิดพลาดในการพยากรณ์: จำนวนหรือชื่อคอลัมน์อาจไม่ตรงกับโมเดล ({e})")
+                st.error(f"เกิดข้อผิดพลาดในการพยากรณ์: ({e})")
